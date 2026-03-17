@@ -1,0 +1,7 @@
+certs/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+/tmp/
