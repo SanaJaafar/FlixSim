@@ -88,16 +88,16 @@ _broker_ok:   bool                     = False
 
 # ── MQTT callbacks ────────────────────────────────────────────────────────────
 
-def on_connect(client, userdata, flags, rc):
+def on_connect(client, userdata, connect_flags, reason_code, properties):
     global _broker_ok
-    if rc == 0:
+    if reason_code.is_failure:
+        _broker_ok = False
+    else:
         _broker_ok = True
         client.subscribe(SUBSCRIBE_TOPIC, qos=1)
-    else:
-        _broker_ok = False
 
 
-def on_disconnect(client, userdata, rc):
+def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     global _broker_ok
     _broker_ok = False
 
@@ -287,7 +287,11 @@ def _build_layout() -> Layout:
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 def _start_mqtt():
-    client = mqtt.Client(client_id=CLIENT_ID, protocol=mqtt.MQTTv311)
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2,
+        client_id=CLIENT_ID,
+        protocol=mqtt.MQTTv311,
+    )
 
     context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
     context.load_verify_locations(CA_CERT)

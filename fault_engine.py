@@ -105,18 +105,18 @@ def _handle_telemetry(train_id: str, payload: dict):
 
 # ── MQTT callbacks ────────────────────────────────────────────────────────────
 
-def on_connect(client, userdata, flags, rc):
-    if rc == 0:
+def on_connect(client, userdata, connect_flags, reason_code, properties):
+    if reason_code.is_failure:
+        print(f"[{_now()}] ✗ Connection failed: {reason_code}")
+    else:
         print(f"[{_now()}] ✓ fault_engine connected to broker")
         client.subscribe(SUBSCRIBE_TOPIC, qos=1)
         print(f"[{_now()}] Subscribed to: {SUBSCRIBE_TOPIC}")
-    else:
-        print(f"[{_now()}] ✗ Connection failed (rc={rc})")
 
 
-def on_disconnect(client, userdata, rc):
-    if rc != 0:
-        print(f"[{_now()}] ✗ Unexpected disconnect (rc={rc}) — will reconnect")
+def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
+    if reason_code != 0:
+        print(f"[{_now()}] ✗ Unexpected disconnect ({reason_code}) — will reconnect")
 
 
 def on_message(client, userdata, msg):
@@ -146,7 +146,11 @@ def on_message(client, userdata, msg):
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 def main():
-    client = mqtt.Client(client_id=CLIENT_ID, protocol=mqtt.MQTTv311)
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2,
+        client_id=CLIENT_ID,
+        protocol=mqtt.MQTTv311,
+    )
 
     # mTLS
     context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)

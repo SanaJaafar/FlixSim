@@ -121,7 +121,11 @@ def _fault(state: TrainState) -> dict:
 
 
 def _make_client(train_id: str) -> mqtt.Client:
-    client = mqtt.Client(client_id=train_id, protocol=mqtt.MQTTv311)
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2,
+        client_id=train_id,
+        protocol=mqtt.MQTTv311,
+    )
 
     # mTLS — each train uses its own cert
     context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
@@ -138,29 +142,22 @@ def _make_client(train_id: str) -> mqtt.Client:
 # ── MQTT callbacks ────────────────────────────────────────────────────────────
 
 def _make_callbacks(state: TrainState):
-    def on_connect(client, userdata, flags, rc):
-        if rc == 0:
+    def on_connect(client, userdata, connect_flags, reason_code, properties):
+        if reason_code.is_failure:
+            print(f"[{state.train_id}] ✗ Connection refused: {reason_code}")
+        else:
             state.connected = True
             print(f"[{state.train_id}] ✓ Connected (mTLS handshake OK)")
             _replay_buffer(state)
-        else:
-            reason = {
-                1: "wrong protocol version",
-                2: "identifier rejected",
-                3: "server unavailable",
-                4: "bad credentials",
-                5: "not authorised",
-            }.get(rc, f"rc={rc}")
-            print(f"[{state.train_id}] ✗ Connection refused: {reason}")
 
-    def on_disconnect(client, userdata, rc):
+    def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
         state.connected = False
-        if rc == 0:
+        if reason_code == 0:
             print(f"[{state.train_id}] Disconnected cleanly")
         else:
-            print(f"[{state.train_id}] ✗ Unexpected disconnect (rc={rc}) — buffering enabled")
+            print(f"[{state.train_id}] ✗ Unexpected disconnect ({reason_code}) — buffering enabled")
 
-    def on_publish(client, userdata, mid):
+    def on_publish(client, userdata, mid, reason_code, properties):
         pass  # quiet — we log above
 
     client = state.client
